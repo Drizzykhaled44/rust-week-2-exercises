@@ -5,9 +5,9 @@ pub fn decode_hex(hex_str: &str) -> Result<Vec<u8>, String> {
 }
 
 pub fn to_big_endian(bytes: &[u8]) -> Vec<u8> {
-    let mut reversed = bytes.to_vec();
-    reversed.reverse();
-    reversed
+    let mut v = bytes.to_vec();
+    v.reverse();
+    v
 }
 
 pub fn bytes_to_hex(bytes: &[u8]) -> String {
@@ -19,7 +19,9 @@ pub fn hex_to_bytes(hex: &str) -> Result<Vec<u8>, hex::FromHexError> {
 }
 
 pub fn swap_endian_u32(num: u32) -> [u8; 4] {
-    num.to_le_bytes()
+    let mut bytes = num.to_be_bytes();
+    bytes.reverse();
+    bytes
 }
 
 pub fn parse_satoshis(input: &str) -> Result<u64, String> {
@@ -35,21 +37,20 @@ pub enum ScriptType {
 }
 
 pub fn classify_script(script: &[u8]) -> ScriptType {
-    if script.starts_with(&[0x76, 0xa9, 0x14]) {
+    if script.len() >= 3 && script[0] == 0x76 && script[1] == 0xa9 && script[2] == 0x14 {
         ScriptType::P2PKH
-    } else if script.starts_with(&[0x00, 0x14]) {
+    } else if script.len() >= 2 && script[0] == 0x00 && script[1] == 0x14 {
         ScriptType::P2WPKH
     } else {
         ScriptType::Unknown
     }
 }
 
-// TODO: complete Outpoint tuple struct
 pub struct Outpoint(pub String, pub u32);
 
 pub fn read_pushdata(script: &[u8]) -> &[u8] {
-    // TODO: Return the pushdata portion of the script slice (assumes pushdata starts at index 2)
-    &script[2..]
+    // assumes pushdata starts at index 2
+    if script.len() > 2 { &script[2..] } else { &[] }
 }
 
 pub trait Wallet {
@@ -62,6 +63,7 @@ pub struct TestWallet {
 
 impl Wallet for TestWallet {
     fn balance(&self) -> u64 {
+        // TODO: Return the wallet's confirmed balance
         self.confirmed
     }
 }
@@ -74,7 +76,7 @@ pub fn move_txid(txid: String) -> String {
     format!("txid: {}", txid)
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Clone)]
 pub enum Opcode {
     OpChecksig,
     OpDup,
@@ -84,8 +86,8 @@ pub enum Opcode {
 impl Opcode {
     pub fn from_byte(byte: u8) -> Result<Self, String> {
         match byte {
-            0xac => Ok(Opcode::OpChecksig),
             0x76 => Ok(Opcode::OpDup),
+            0xac => Ok(Opcode::OpChecksig),
             _ => Err(format!("Invalid opcode: 0x{:02x}", byte)),
         }
     }
